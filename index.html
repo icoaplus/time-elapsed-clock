@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>時計学習ツール：何分間？（ボタン選択式）</title>
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --secondary: #2196F3;
+            --danger: #F44336;
+            --warning: #FF9800;
+            --purple: #9C27B0;
+            --arrange: #00BCD4;
+            --bg: #F0F8FF;
+            --text: #333;
+        }
+
+        * {
+            box-sizing: border-box;
+            touch-action: manipulation;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Hiragino Maru Gothic ProN', 'Rounded M+ 1c', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #app {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        header {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 15px 20px;
+            background-color: var(--primary);
+            color: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+
+        .header-title { font-size: 1.5rem; font-weight: bold; }
+
+        #main-content {
+            flex: 1;
+            display: flex;
+            flex-wrap: wrap;
+            padding: 20px;
+            gap: 30px;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto;
+        }
+
+        /* 時計エリア */
+        #clock-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 450px;
+            width: 100%;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            max-width: 400px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        .hint-text {
+            margin-top: 15px;
+            font-size: 1rem;
+            color: #666;
+            font-weight: bold;
+            background: #e3f2fd;
+            padding: 8px 16px;
+            border-radius: 20px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 12px;
+            border: 3px solid transparent;
+            background-color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .btn-mode-start { color: var(--secondary); }
+        .btn-mode-end { color: var(--danger); }
+
+        .clock-status {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin-top: 15px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .text-start { color: var(--secondary); }
+        .text-end { color: var(--danger); }
+
+        /* 結果表示エリア */
+        #result-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: white;
+            padding: 30px 20px;
+            border-radius: 20px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            min-width: 320px;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        #result-area h2 { margin: 0 0 10px 0; font-size: 1.5rem; color: #555; }
+
+        #elapsed-display {
+            font-size: 3rem;
+            font-weight: bold;
+            color: var(--warning);
+            margin: 10px 0 30px 0;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            width: 100%;
+            line-height: 1.2;
+        }
+
+        .action-btns {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .btn-arrange {
+            background: var(--arrange);
+            color: white;
+            font-size: 1.1rem;
+            border: none;
+            padding: 12px;
+            border-radius: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .btn-reset { 
+            background: #9E9E9E; 
+            color: white; 
+            font-size: 1.1rem; 
+            border: none; 
+            padding: 12px;
+            border-radius: 30px;
+        }
+
+        .btn-toggle {
+            background: var(--purple);
+            color: white;
+            font-size: 1.2rem;
+            border: none;
+            padding: 15px;
+            border-radius: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .options { margin-top: 15px; font-size: 1.1rem; }
+
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <header>
+        <div class="header-title">🕒 時計学習ツール：何分間？</div>
+    </header>
+
+    <div id="main-content">
+        <!-- 時計操作エリア -->
+        <div id="clock-area">
+            <div id="canvas-container">
+                <canvas id="clockCanvas"></canvas>
+            </div>
+            
+            <div class="hint-text">💡 ボタンを おして はりを まわしてね</div>
+
+            <div class="controls">
+                <!-- ひらがなとスペースに変更しました -->
+                <button id="btn-mode-start" class="btn btn-mode-start">はじめの　はり（青）</button>
+                <button id="btn-mode-end" class="btn btn-mode-end">おわりの　はり（赤）</button>
+            </div>
+
+            <div class="options">
+                <label><input type="checkbox" id="chk-step" checked> 5分きざみで動かす</label>
+            </div>
+
+            <div class="clock-status">
+                <div>はじめ: <span id="disp-c-start" class="text-start">--:--</span></div>
+                <div>おわり: <span id="disp-c-end" class="text-end">--:--</span></div>
+            </div>
+        </div>
+
+        <!-- 結果表示エリア -->
+        <div id="result-area">
+            <h2>けいかじかん</h2>
+            
+            <div id="elapsed-display">
+                <span id="elapsed-val">0分</span>
+            </div>
+
+            <div class="action-btns">
+                <button id="btn-arrange" class="btn btn-arrange">✨ アレンジ（赤を青にあわせる）</button>
+                <button id="btn-reset" class="btn btn-reset">リセット（両方10:00にもどす）</button>
+                <button id="btn-toggle-result" class="btn btn-toggle">👀 こたえを かくす</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 状態管理 ---
+    const DEFAULT_START = 10 * 60;
+    const DEFAULT_END = 10 * 60;
+
+    let timeStart = DEFAULT_START;
+    let timeEnd = DEFAULT_END;
+    let clockMode = 'end'; // どちらのボタンが押されているか ('start' または 'end')
+    let isResultHidden = false;
+
+    // --- DOM要素 ---
+    const canvas = document.getElementById('clockCanvas');
+    const ctx = canvas.getContext('2d');
+    const elapsedValDisp = document.getElementById('elapsed-val');
+    const chkStep = document.getElementById('chk-step');
+    const btnToggleResult = document.getElementById('btn-toggle-result');
+    const btnArrange = document.getElementById('btn-arrange');
+
+    // --- ユーティリティ ---
+    function normalizeToDay(totalMin) {
+        return ((totalMin % 1440) + 1440) % 1440;
+    }
+
+    function formatTime(totalMin) {
+        const normMin = normalizeToDay(totalMin);
+        const h = Math.floor(normMin / 60) % 24;
+        const m = Math.floor(normMin % 60);
+        return `${h}:${m.toString().padStart(2, '0')}`;
+    }
+
+    function getSnappedMinutes(min) {
+        if (chkStep.checked) {
+            return Math.round(min / 5) * 5;
+        }
+        return Math.round(min);
+    }
+
+    // --- 初期化・UI更新 ---
+    function initApp() {
+        setupEventListeners();
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        updateUI();
+    }
+
+    function resetPointers() {
+        timeStart = DEFAULT_START;
+        timeEnd = DEFAULT_END;
+        clockMode = 'end';
+        updateUI();
+    }
+
+    function arrangePointers() {
+        timeEnd = timeStart;
+        clockMode = 'end';
+        updateUI();
+    }
+
+    function updateUI() {
+        const snapStart = getSnappedMinutes(timeStart);
+        const snapEnd = getSnappedMinutes(timeEnd);
+        
+        document.getElementById('disp-c-start').textContent = formatTime(snapStart);
+        document.getElementById('disp-c-end').textContent = formatTime(snapEnd);
+        
+        const diff = snapEnd - snapStart;
+        const absDiff = Math.abs(diff);
+        const h = Math.floor(absDiff / 60);
+        const m = absDiff % 60;
+
+        let timeText = "";
+        if (absDiff === 0) {
+            timeText = "0分";
+        } else {
+            if (h > 0) timeText += `${h}時間`;
+            if (m > 0) timeText += `${m}分`;
+            timeText += (diff > 0) ? "後" : "前";
+        }
+
+        if (isResultHidden) {
+            elapsedValDisp.textContent = '？';
+            elapsedValDisp.style.color = '#9E9E9E';
+        } else {
+            elapsedValDisp.textContent = timeText;
+            if (diff > 0) {
+                elapsedValDisp.style.color = 'var(--warning)';
+            } else if (diff < 0) {
+                elapsedValDisp.style.color = 'var(--secondary)';
+            } else {
+                elapsedValDisp.style.color = 'var(--text)';
+            }
+        }
+        
+        const btnStart = document.getElementById('btn-mode-start');
+        const btnEnd = document.getElementById('btn-mode-end');
+        btnStart.style.borderColor = clockMode === 'start' ? 'var(--secondary)' : 'transparent';
+        btnStart.style.boxShadow = clockMode === 'start' ? 'inset 0 0 10px rgba(33,150,243,0.3)' : '';
+        btnEnd.style.borderColor = clockMode === 'end' ? 'var(--danger)' : 'transparent';
+        btnEnd.style.boxShadow = clockMode === 'end' ? 'inset 0 0 10px rgba(244,67,54,0.3)' : '';
+        
+        drawClock();
+    }
+
+    // --- 時計の描画 (Canvas) ---
+    function resizeCanvas() {
+        const container = document.getElementById('canvas-container');
+        const size = container.clientWidth;
+        const dpr = window.devicePixelRatio || 1;
+        
+        canvas.width = size * dpr;
+        canvas.height = size * dpr;
+        ctx.scale(dpr, dpr);
+        drawClock();
+    }
+
+    function drawClock() {
+        const size = canvas.clientWidth;
+        ctx.clearRect(0, 0, size, size);
+        
+        const cx = size / 2;
+        const cy = size / 2;
+        const r = size / 2 * 0.9;
+        
+        const snapStart = getSnappedMinutes(timeStart);
+        const snapEnd = getSnappedMinutes(timeEnd);
+
+        const normStart = normalizeToDay(snapStart);
+        const normEnd = normalizeToDay(snapEnd);
+        const diff = snapEnd - snapStart;
+        const absDiff = Math.abs(diff);
+
+        if (absDiff > 0) {
+            const a1 = (normStart % 60) * (2 * Math.PI / 60) - Math.PI / 2;
+            const a2 = (normEnd % 60) * (2 * Math.PI / 60) - Math.PI / 2;
+            
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            
+            if (absDiff >= 60) {
+                ctx.arc(cx, cy, r * 0.9, 0, 2 * Math.PI);
+            } else {
+                if (diff > 0) {
+                    let endAngle = a2;
+                    if (endAngle <= a1) endAngle += 2 * Math.PI;
+                    ctx.arc(cx, cy, r * 0.9, a1, endAngle);
+                } else {
+                    let endAngle = a1;
+                    if (endAngle <= a2) endAngle += 2 * Math.PI;
+                    ctx.arc(cx, cy, r * 0.9, a2, endAngle);
+                }
+            }
+            
+            if (diff > 0) {
+                ctx.fillStyle = 'rgba(255, 193, 7, 0.4)';
+                ctx.strokeStyle = 'rgba(255, 152, 0, 0.8)';
+            } else {
+                ctx.fillStyle = 'rgba(33, 150, 243, 0.3)';
+                ctx.strokeStyle = 'rgba(33, 150, 243, 0.8)';
+            }
+            
+            ctx.fill();
+            ctx.lineTo(cx, cy);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        for (let i = 0; i < 60; i++) {
+            const angle = i * (2 * Math.PI / 60) - Math.PI / 2;
+            const isHour = i % 5 === 0;
+            const len = isHour ? r * 0.1 : r * 0.05;
+            
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(angle) * (r - len), cy + Math.sin(angle) * (r - len));
+            ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+            ctx.lineWidth = isHour ? 4 : 2;
+            ctx.strokeStyle = '#333';
+            ctx.stroke();
+
+            if (isHour) {
+                const num = i === 0 ? 12 : i / 5;
+                const numR = r * 0.75;
+                ctx.font = `bold ${r * 0.15}px sans-serif`;
+                ctx.fillStyle = '#333';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(num, cx + Math.cos(angle) * numR, cy + Math.sin(angle) * numR);
+            }
+        }
+
+        drawHands(normStart, '#2196F3', clockMode === 'start' ? 1.0 : 0.6, cx, cy, r, clockMode === 'start');
+        drawHands(normEnd, '#F44336', clockMode === 'end' ? 1.0 : 0.6, cx, cy, r, clockMode === 'end');
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.05, 0, 2 * Math.PI);
+        ctx.fillStyle = '#333';
+        ctx.fill();
+    }
+
+    function drawHands(totalMin, color, alpha, cx, cy, r, isActive) {
+        const m = totalMin % 60;
+        const h = (totalMin / 60) % 12;
+        
+        ctx.globalAlpha = alpha;
+        
+        if (isActive) {
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 10;
+        }
+
+        const hAngle = (h + m/60) * (2 * Math.PI / 12) - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(hAngle) * (r * 0.5), cy + Math.sin(hAngle) * (r * 0.5));
+        ctx.lineWidth = r * 0.07;
+        ctx.strokeStyle = color;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        const mAngle = m * (2 * Math.PI / 60) - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(mAngle) * (r * 0.8), cy + Math.sin(mAngle) * (r * 0.8));
+        ctx.lineWidth = r * 0.04;
+        ctx.strokeStyle = color;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1.0;
+    }
+
+    // --- イベントリスナー設定 ---
+    function setupEventListeners() {
+        document.getElementById('btn-mode-start').addEventListener('click', () => { clockMode = 'start'; updateUI(); });
+        document.getElementById('btn-mode-end').addEventListener('click', () => { clockMode = 'end'; updateUI(); });
+        
+        chkStep.addEventListener('change', () => {
+            timeStart = getSnappedMinutes(timeStart);
+            timeEnd = getSnappedMinutes(timeEnd);
+            updateUI();
+        });
+
+        btnToggleResult.addEventListener('click', () => {
+            isResultHidden = !isResultHidden;
+            
+            if (isResultHidden) {
+                btnToggleResult.textContent = '👀 こたえを みる';
+                btnToggleResult.style.background = 'var(--primary)';
+            } else {
+                btnToggleResult.textContent = '🙈 こたえを かくす';
+                btnToggleResult.style.background = 'var(--purple)';
+            }
+            updateUI();
+        });
+
+        let isDragging = false;
+        let lastAngle = 0;
+
+        canvas.addEventListener('pointerdown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+            const r = rect.width / 2 * 0.9;
+            const dist = Math.hypot(x - cx, y - cy);
+            
+            if (dist > r * 0.2 && dist <= r * 1.0) {
+                isDragging = true;
+                lastAngle = Math.atan2(y - cy, x - cx);
+                
+                // 自動で切り替わる機能を削除し、現在の clockMode のまま動くようにしました
+                canvas.setPointerCapture(e.pointerId);
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+            
+            const currentAngle = Math.atan2(y - cy, x - cx);
+            let diffAngle = currentAngle - lastAngle;
+            
+            if (diffAngle < -Math.PI) diffAngle += 2 * Math.PI;
+            if (diffAngle > Math.PI) diffAngle -= 2 * Math.PI;
+            
+            const diffMin = (diffAngle / (2 * Math.PI)) * 60;
+            
+            if (clockMode === 'start') {
+                timeStart = timeStart + diffMin;
+            } else {
+                timeEnd = timeEnd + diffMin;
+            }
+            
+            lastAngle = currentAngle;
+            updateUI();
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+            if(!isDragging) return;
+            isDragging = false;
+            canvas.releasePointerCapture(e.pointerId);
+            timeStart = getSnappedMinutes(timeStart);
+            timeEnd = getSnappedMinutes(timeEnd);
+            updateUI();
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', resetPointers);
+        document.getElementById('btn-arrange').addEventListener('click', arrangePointers);
+    }
+
+    // 起動
+    window.onload = initApp;
+</script>
+
+</body>
+</html>
